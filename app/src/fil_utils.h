@@ -69,6 +69,8 @@ parser_error_t parser_mapCborError(CborError err);
 
 parser_error_t readAddress(address_t *address, CborValue *value);
 
+bool isCanonicalAddress(const address_t *a);
+
 parser_error_t printAddress(const address_t *a, char *outVal, uint16_t outValLen, uint8_t pageIdx, uint8_t *pageCount);
 
 parser_error_t printEthAddress(const address_t *a, char *outVal, uint16_t outValLen, uint8_t pageIdx,

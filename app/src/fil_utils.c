@@ -80,6 +80,52 @@ parser_error_t readAddress(address_t *address, CborValue *value) {
     return parser_ok;
 }
 
+// A LEB128 number in its shortest form and at most INT64_MAX, as go-address
+// requires. Returns its size, or 0 if it is not one.
+static uint16_t readCanonicalLEB128(const uint8_t *in, uint16_t inLen, uint64_t *v) {
+    const uint16_t size = decompressLEB128(in, inLen, v);
+    if (size == 0 || *v > (uint64_t)INT64_MAX) {
+        return 0;
+    }
+    // A trailing 0x00 group adds nothing, so the same value has a shorter form.
+    if (size > 1 && in[size - 1] == 0x00) {
+        return 0;
+    }
+    return size;
+}
+
+// True when printAddress shows every byte of the address: a value that is not
+// in canonical form would share its screen with the canonical one, and the
+// bytes printAddress ignores would be signed without being shown.
+bool isCanonicalAddress(const address_t *a) {
+    if (a == NULL || a->len < 2) {
+        return false;
+    }
+    const uint8_t *payload = a->buffer + 1;
+    const uint16_t payloadLen = (uint16_t)(a->len - 1);
+    uint64_t value = 0;
+
+    switch (a->buffer[0]) {
+        case ADDRESS_PROTOCOL_ID:
+            return readCanonicalLEB128(payload, payloadLen, &value) == payloadLen;
+        case ADDRESS_PROTOCOL_SECP256K1:
+            return payloadLen == ADDRESS_PROTOCOL_SECP256K1_PAYLOAD_LEN;
+        case ADDRESS_PROTOCOL_ACTOR:
+            return payloadLen == ADDRESS_PROTOCOL_ACTOR_PAYLOAD_LEN;
+        case ADDRESS_PROTOCOL_BLS:
+            return payloadLen == ADDRESS_PROTOCOL_BLS_PAYLOAD_LEN;
+        case ADDRESS_PROTOCOL_DELEGATED: {
+            const uint16_t namespaceLen = readCanonicalLEB128(payload, payloadLen, &value);
+            if (namespaceLen == 0 || namespaceLen >= payloadLen) {
+                return false;
+            }
+            return payloadLen - namespaceLen <= ADDRESS_PROTOCOL_DELEGATED_MAX_SUBADDRESS_LEN;
+        }
+        default:
+            return false;
+    }
+}
+
 parser_error_t print0xToF0(const uint8_t *ethAddress, uint8_t ethAddressLen, char *outVal, uint16_t outValLen,
                            uint8_t pageIdx, uint8_t *pageCount) {
     if (ethAddress == NULL || outVal == NULL || pageCount == NULL || ethAddressLen != ETH_ADDRESS_LEN) {
@@ -116,14 +162,16 @@ parser_error_t print0xToF0(const uint8_t *ethAddress, uint8_t ethAddressLen, cha
 
 parser_error_t printAddress(const address_t *a, char *outVal, uint16_t outValLen, uint8_t pageIdx, uint8_t *pageCount) {
     // the format :
-    // network (1 byte) + protocol (1 byte) + base 32 [ payload (20 bytes or 48
-    // bytes) + checksum (optional - 4bytes)] Max we need 84 bytes to support BLS
-    // + 16 bytes padding
-    char outBuffer[84 + 16];
+    // network (1 byte) + protocol (1 byte) + base 32 [ payload + checksum (4
+    // bytes)]. The longest is f4: up to 19 namespace digits and an 'f', then a
+    // 54-byte subaddress with its checksum in 93 base32 characters, 115 in all.
+    char outBuffer[120];
     MEMZERO(outBuffer, sizeof(outBuffer));
 
     const uint16_t addressLen = formatProtocol(a->buffer, a->len, (uint8_t *)outBuffer, sizeof(outBuffer));
-    if (addressLen == 0 || addressLen > sizeof(outBuffer)) {
+    // formatProtocol stops at the end of the buffer, so a result that reaches it
+    // may have been cut short: refuse it rather than show part of an address.
+    if (addressLen == 0 || addressLen >= sizeof(outBuffer) - 1) {
         return parser_invalid_address;
     }
 

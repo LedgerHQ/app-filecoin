@@ -242,13 +242,14 @@ parser_error_t _printParam(const fil_base_tx_t *tx, uint8_t paramIdx, char *outV
         case CborByteStringType: {
             address_t tmpAddr;
             MEMZERO(&tmpAddr, sizeof(address_t));
-            if (readAddress(&tmpAddr, &itContainer) != parser_ok) {
-                // Non addresses string will be printed as hexstring
+            // Not every ByteStringType must be interpreted as address. Depends on
+            // method number and actor. Only an address printAddress shows in full
+            // is printed as one; anything else, InvokeEVM calldata included, is
+            // printed as hex.
+            if (readAddress(&tmpAddr, &itContainer) != parser_ok || !isCanonicalAddress(&tmpAddr)) {
                 return printValue(&itParams, outVal, outValLen, pageIdx, pageCount);
             }
             PARSER_ASSERT_OR_ERROR(itContainer.type != CborInvalidType, parser_unexpected_type)
-            // Not every ByteStringType must be interpreted as address. Depends on
-            // method number and actor.
             CHECK_ERROR(printAddress(&tmpAddr, outVal, outValLen, pageIdx, pageCount));
             break;
         }
