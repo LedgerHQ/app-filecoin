@@ -129,9 +129,24 @@ parser_error_t printValue(const struct CborValue *value, char *outVal, uint16_t 
             CHECK_CBOR_MAP_ERR(cbor_value_copy_text_string(value, (char *)buff, &buffLen, NULL /* next */))
             CHECK_APP_CANARY()
 
-            if (buffLen > 0) {
-                pageString(outVal, outValLen, (char *)buff, pageIdx, pageCount);
+            if (buffLen == 0) {
+                break;
             }
+            // A NUL ends the string early on screen and control bytes reach the
+            // display raw, so any byte outside printable ASCII shows the text as
+            // hex instead.
+            bool printable = true;
+            for (size_t i = 0; i < buffLen; i++) {
+                if (!IS_PRINTABLE(buff[i])) {
+                    printable = false;
+                    break;
+                }
+            }
+            if (!printable) {
+                CHECK_ERROR(renderByteString(buff, buffLen, outVal, outValLen, pageIdx, pageCount))
+                break;
+            }
+            pageStringExt(outVal, outValLen, (const char *)buff, (uint16_t)buffLen, pageIdx, pageCount);
             break;
         }
         case CborIntegerType: {

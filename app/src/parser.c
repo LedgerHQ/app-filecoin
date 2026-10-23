@@ -114,6 +114,11 @@ parser_error_t parser_validate(const parser_context_t *ctx) {
     for (uint8_t idx = 0; idx < numItems; idx++) {
         uint8_t pageCount = 0;
         CHECK_ERROR(parser_getItem(ctx, idx, tmpKey, sizeof(tmpKey), tmpVal, sizeof(tmpVal), 0, &pageCount))
+        // An item with no page is skipped by the Nano review, so its bytes
+        // would be signed without ever reaching the screen.
+        if (pageCount == 0) {
+            return parser_unexpected_value;
+        }
     }
 
     return parser_ok;
