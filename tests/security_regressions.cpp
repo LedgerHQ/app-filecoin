@@ -93,12 +93,12 @@ TEST(SecurityRegression, CountsBothMapKeysAndValues) {
 
     uint8_t itemCount = 0;
     ASSERT_EQ(parser_getNumItems(&context, &itemCount), parser_ok);
-    EXPECT_EQ(itemCount, 8);
+    EXPECT_EQ(itemCount, 9);
 
     char key[40] = {};
     char value[40] = {};
     uint8_t pageCount = 0;
-    ASSERT_EQ(parser_getItem(&context, 7, key, sizeof(key), value, sizeof(value), 0, &pageCount), parser_ok);
+    ASSERT_EQ(parser_getItem(&context, 8, key, sizeof(key), value, sizeof(value), 0, &pageCount), parser_ok);
     EXPECT_STREQ(key, "Params |2| ");
     EXPECT_STREQ(value, "1");
 }
@@ -111,7 +111,7 @@ TEST(SecurityRegression, RendersNestedContainerBytes) {
     char key[40] = {};
     char value[40] = {};
     uint8_t pageCount = 0;
-    ASSERT_EQ(parser_getItem(&context, 6, key, sizeof(key), value, sizeof(value), 0, &pageCount), parser_ok);
+    ASSERT_EQ(parser_getItem(&context, 7, key, sizeof(key), value, sizeof(value), 0, &pageCount), parser_ok);
     EXPECT_STREQ(key, "Params |1| ");
     EXPECT_STREQ(value, "820001");
 }
@@ -126,7 +126,7 @@ TEST(SecurityRegression, RejectsCidTagWrappingNonByteString) {
     char key[40] = {};
     char value[40] = {};
     uint8_t pageCount = 0;
-    EXPECT_EQ(parser_getItem(&context, 6, key, sizeof(key), value, sizeof(value), 0, &pageCount),
+    EXPECT_EQ(parser_getItem(&context, 7, key, sizeof(key), value, sizeof(value), 0, &pageCount),
               parser_unexpected_type);
 }
 
@@ -140,7 +140,7 @@ TEST(SecurityRegression, RejectsTagCongruentToCidTag) {
     char key[40] = {};
     char value[40] = {};
     uint8_t pageCount = 0;
-    EXPECT_EQ(parser_getItem(&context, 6, key, sizeof(key), value, sizeof(value), 0, &pageCount),
+    EXPECT_EQ(parser_getItem(&context, 7, key, sizeof(key), value, sizeof(value), 0, &pageCount),
               parser_unexpected_type);
 }
 

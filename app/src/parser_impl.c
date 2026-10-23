@@ -460,7 +460,7 @@ parser_error_t _validateTx(__Z_UNUSED const parser_context_t *c, __Z_UNUSED cons
 }
 
 uint8_t _getNumItems(__Z_UNUSED const parser_context_t *c, const fil_base_tx_t *v) {
-    uint32_t itemCount = 6;
+    uint32_t itemCount = 7;
 
     // Items for InvokeEVM + ERC20 transfer
     if (isInvokeEVM_ERC20Transfer(v)) {
@@ -472,7 +472,7 @@ uint8_t _getNumItems(__Z_UNUSED const parser_context_t *c, const fil_base_tx_t *
     }
 
     if (app_mode_expert()) {
-        itemCount = 8;
+        itemCount = 9;
     }
 
     // For f4 addresses display f4 and 0x addresses

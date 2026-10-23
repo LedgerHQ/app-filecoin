@@ -224,6 +224,84 @@ parser_error_t parser_printBigIntFixedPoint(const bigint_t *b, char *outVal, uin
     return parser_ok;
 }
 
+// Gas Limit is a number of gas units, not an amount of FIL.
+parser_error_t printGasLimit(int64_t gasLimit, char *outVal, uint16_t outValLen, uint8_t pageIdx, uint8_t *pageCount) {
+    char tmpBuffer[25] = {0};
+    if (int64_to_str(tmpBuffer, sizeof(tmpBuffer), gasLimit) != NULL) {
+        return parser_unexpected_error;
+    }
+    pageString(outVal, outValLen, tmpBuffer, pageIdx, pageCount);
+    return parser_ok;
+}
+
+// The most the network can charge for the message: GasFeeCap x GasLimit. Gas
+// Limit and Gas Fee Cap read as small numbers on their own, so the product is
+// what tells the user what they risk.
+parser_error_t maxFee(const bigint_t *gasFeeCap, int64_t gasLimit, bigint_t *out) {
+    if (gasFeeCap == NULL || out == NULL) {
+        return parser_unexpected_error;
+    }
+    if (gasLimit < 0) {
+        return parser_unexpected_value;
+    }
+    LESS_THAN_64_DIGIT(gasFeeCap->len)
+    MEMZERO(out, sizeof(bigint_t));
+
+    // readBigInt leaves either nothing (zero) or a 0x00 sign byte followed by
+    // the big-endian magnitude.
+    if (gasFeeCap->len < 2 || gasLimit == 0) {
+        return parser_ok;
+    }
+    const uint8_t *magnitude = gasFeeCap->buffer + 1;
+    const uint16_t magnitudeLen = (uint16_t)(gasFeeCap->len - 1);
+
+    uint8_t limit[sizeof(uint64_t)] = {0};
+    uint64_t value = (uint64_t)gasLimit;
+    for (uint8_t i = 0; i < sizeof(limit); i++) {
+        limit[i] = (uint8_t)(value & 0xFF);
+        value >>= 8;
+    }
+
+    // Little-endian schoolbook product of the magnitude and the gas limit.
+    uint8_t product[64 + sizeof(uint64_t)] = {0};
+    for (uint16_t i = 0; i < magnitudeLen; i++) {
+        const uint32_t a = magnitude[magnitudeLen - 1 - i];
+        uint32_t carry = 0;
+        for (uint8_t j = 0; j < sizeof(limit); j++) {
+            const uint32_t t = product[i + j] + a * limit[j] + carry;
+            product[i + j] = (uint8_t)(t & 0xFF);
+            carry = t >> 8;
+        }
+        product[i + sizeof(limit)] = (uint8_t)carry;
+    }
+
+    uint16_t productLen = sizeof(product);
+    while (productLen > 0 && product[productLen - 1] == 0) {
+        productLen--;
+    }
+    if (productLen == 0) {
+        return parser_ok;
+    }
+    // Same bound parser_printBigIntFixedPoint applies, sign byte included.
+    if (productLen + 1 > 64) {
+        return parser_value_out_of_range;
+    }
+
+    out->buffer[0] = 0x00;
+    for (uint16_t i = 0; i < productLen; i++) {
+        out->buffer[1 + i] = product[productLen - 1 - i];
+    }
+    out->len = productLen + 1;
+    return parser_ok;
+}
+
+parser_error_t printMaxFee(const bigint_t *gasFeeCap, int64_t gasLimit, char *outVal, uint16_t outValLen,
+                           uint8_t pageIdx, uint8_t *pageCount) {
+    bigint_t fee;
+    CHECK_ERROR(maxFee(gasFeeCap, gasLimit, &fee))
+    return parser_printBigIntFixedPoint(&fee, outVal, outValLen, pageIdx, pageCount, COIN_AMOUNT_DECIMAL_PLACES);
+}
+
 parser_error_t renderByteString(uint8_t *in, uint16_t inLen, char *outVal, uint16_t outValLen, uint8_t pageIdx,
                                 uint8_t *pageCount) {
     const uint32_t len = inLen * 2;

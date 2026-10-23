@@ -211,10 +211,10 @@ parser_error_t _getItemFil(const parser_context_t *ctx, uint8_t displayIdx, char
         adjustedIndex++;
     }
 
-    // Normal mode: 6 fields [To | From | Value | Gas Limit | Gas Fee Cap |
-    // Method] + Params (variable length) Expert mode: 8 fields [To | From | Value
-    // | Gas Limit | Gas Fee Cap | Gas Premium | Nonce | Method] + Params
-    // (variable length)
+    // Normal mode: 7 fields [To | From | Value | Gas Limit | Gas Fee Cap | Max
+    // Fees | Method] + Params (variable length) Expert mode: 9 fields [To | From
+    // | Value | Gas Limit | Gas Fee Cap | Max Fees | Gas Premium | Nonce | Method]
+    // + Params (variable length)
     if (adjustedIndex > UINT8_MAX) {
         return parser_unexpected_value;
     }
@@ -236,23 +236,9 @@ parser_error_t _getItemFil(const parser_context_t *ctx, uint8_t displayIdx, char
             return parser_printBigIntFixedPoint(&parser_tx_obj.base_tx.value, outVal, outValLen, pageIdx, pageCount,
                                                 COIN_AMOUNT_DECIMAL_PLACES);
 
-        case 5: {
-            char tmpBuffer[80] = {0};
+        case 5:
             snprintf(outKey, outKeyLen, "Gas Limit ");
-            if (int64_to_str(tmpBuffer, sizeof(tmpBuffer), parser_tx_obj.base_tx.gaslimit) != NULL) {
-                return parser_unexpected_error;
-            }
-
-            if (insertDecimalPoint(tmpBuffer, sizeof(tmpBuffer), COIN_AMOUNT_DECIMAL_PLACES) != zxerr_ok) {
-                return parser_unexpected_error;
-            }
-            if (z_str3join(tmpBuffer, sizeof(tmpBuffer), "FIL ", NULL) != zxerr_ok) {
-                return parser_unexpected_error;
-            }
-
-            pageString(outVal, outValLen, tmpBuffer, pageIdx, pageCount);
-            return parser_ok;
-        }
+            return printGasLimit(parser_tx_obj.base_tx.gaslimit, outVal, outValLen, pageIdx, pageCount);
 
         case 6:
             snprintf(outKey, outKeyLen, "Gas Fee Cap ");
@@ -260,6 +246,11 @@ parser_error_t _getItemFil(const parser_context_t *ctx, uint8_t displayIdx, char
                                                 COIN_AMOUNT_DECIMAL_PLACES);
 
         case 7:
+            snprintf(outKey, outKeyLen, "Max Fees ");
+            return printMaxFee(&parser_tx_obj.base_tx.gasfeecap, parser_tx_obj.base_tx.gaslimit, outVal, outValLen,
+                               pageIdx, pageCount);
+
+        case 8:
             if (expert_mode) {
                 snprintf(outKey, outKeyLen, "Gas Premium ");
                 return parser_printBigIntFixedPoint(&parser_tx_obj.base_tx.gaspremium, outVal, outValLen, pageIdx,
@@ -267,7 +258,7 @@ parser_error_t _getItemFil(const parser_context_t *ctx, uint8_t displayIdx, char
             }
             return printMethod(outKey, outKeyLen, outVal, outValLen, pageIdx, pageCount);
 
-        case 8:
+        case 9:
             if (expert_mode) {
                 snprintf(outKey, outKeyLen, "Nonce ");
                 if (uint64_to_str(outVal, outValLen, parser_tx_obj.base_tx.nonce) != NULL) {
@@ -279,7 +270,7 @@ parser_error_t _getItemFil(const parser_context_t *ctx, uint8_t displayIdx, char
             // For non expert mode this index represent params field.
             break;
 
-        case 9:
+        case 10:
             if (expert_mode) {
                 return printMethod(outKey, outKeyLen, outVal, outValLen, pageIdx, pageCount);
             }
