@@ -20,8 +20,8 @@ importers:
         specifier: ^3.0.9
         version: 3.0.9
       '@zondax/zemu':
-        specifier: 0.67.4
-        version: 0.67.4
+        specifier: 0.69.0
+        version: 0.69.0
       varint:
         specifier: ^6.0.0
         version: 6.0.0
@@ -407,6 +407,10 @@ packages:
     resolution: {integrity: sha512-Iq8QQQ/7X3Sac15oB6p0FmUg/klxQvXLeileoqrTRGJYLV+/9tubbr9ipz0GKHjmXVsgFPo/+W+2cA8eNcR+XA==}
     engines: {node: '>=12.10.0'}
 
+  '@grpc/grpc-js@1.14.6':
+    resolution: {integrity: sha512-SgC/B3/VZ8lTyOZ4Cwk6f1skWhmkNAaVfiX90qd5u1rRXGKk1//8FTUEN9GvOUq7rfWIqAYkA3CoyumYVpOS6g==}
+    engines: {node: '>=12.10.0'}
+
   '@grpc/proto-loader@0.7.15':
     resolution: {integrity: sha512-tMXdRCfYVixjuFK+Hk0Q1s38gV9zDiDJfWL3h1rv4Qc39oILCu1TRTDt7+fGUI8K4G1Fj125Hx/ru3azECWTyQ==}
     engines: {node: '>=6'}
@@ -561,6 +565,9 @@ packages:
   '@ledgerhq/devices@8.14.2':
     resolution: {integrity: sha512-T3pnfrsQEC/eJU0XHIqWI6qww+CL1k3NumR2XGWlMz8lVpoZ9HhcuGoCkMevp+8SWmymgyNIIFue3jlNA5KiMw==}
 
+  '@ledgerhq/devices@8.16.0':
+    resolution: {integrity: sha512-brXLPzkvGM3D5YNsWQ25P5G4SmWdSNBed9W8wKoOIRLGdRfvE+bg9mzFty0iZ+aRLBkLoXwX7xKIL9zUi6LBKQ==}
+
   '@ledgerhq/devices@8.5.0':
     resolution: {integrity: sha512-zDB6Pdk6NYYbYis8cWoLLkL9k/IvjhC3hkuuz2lhpJ2AxIs3/PDMUKoyK4DpjPtRyKk1W1lwsnpc6J1i87r4/Q==}
 
@@ -570,14 +577,17 @@ packages:
   '@ledgerhq/errors@6.34.1':
     resolution: {integrity: sha512-Atkim7yM9bbfWN7OikiE1vbtRLABRz6rDayTHkX0rkPTs6EkMVZSgoNNDGhcYQRlUXrTz9Eko+5ixCLpJQpEWg==}
 
+  '@ledgerhq/errors@6.37.0':
+    resolution: {integrity: sha512-T5yiKI5UX7ugeocdTF3TUsCIN2BH41Bio4ZeN410YFjFOf3es08n/5JyMzzKwzRgP0blG3HfBf7s7vJKqCSAeg==}
+
   '@ledgerhq/evm-tools@1.12.4':
     resolution: {integrity: sha512-Dh1XnWFFqnFK3bADX+/eHhFSmjkMGj4CRuvFQXCwhrYkiPTuFtMBdNj6BIE41LQaSfCtYn+6PEMuzjCQHeK92A==}
 
   '@ledgerhq/hw-app-eth@7.7.0':
     resolution: {integrity: sha512-0QSLGRigCWECXdSItykYO7OhhGlyIzvcUiW6O15QNBPgKWWjFZBtqwrQ7fSHFxCoLi6kI9DNHvmfNlb7BbAsQw==}
 
-  '@ledgerhq/hw-transport-http@6.36.2':
-    resolution: {integrity: sha512-U5YQoQyL2O0r5fa3YCKDBcElJvwKemtk7zu+dkEnM+5nI2+N596cYTpXmzDfaQIV1TsDHG6tTYCGxN2BYfCoNg==}
+  '@ledgerhq/hw-transport-http@6.36.5':
+    resolution: {integrity: sha512-wuinz9sKQRlEdm9sh9jeS6vHvOl8J/Q/i4cfOBv2jRLEE3gmEftflvi3AWNctNyGpNSsiSo2kIGvFr6Rudghkw==}
 
   '@ledgerhq/hw-transport-mocker@6.34.2':
     resolution: {integrity: sha512-qnSLdYlgWk1YzjsyIz199aTm7KexOEcSZLBhBHVVJpuM6zWLUaM1HPbYx5R5aR5hJzhAVSrXVDzXpEriNrBa6w==}
@@ -599,6 +609,9 @@ packages:
 
   '@ledgerhq/hw-transport@6.35.2':
     resolution: {integrity: sha512-eSXFFqMDAB2Ra/5uqmlru0cUyc2XDQPEKf4ITWHeMms2fHhETw9lcgAEl61vszkiz0RLUVB4VQsLJjj7O8kCvg==}
+
+  '@ledgerhq/hw-transport@6.35.5':
+    resolution: {integrity: sha512-P4+wtLewLWgxPtIb90h5kjpzXVlC6f4IBQBmvowVFkInvZt34ffXkX7wa5KfMzu4l3cqCcpNSqtPSCMp+0vuqg==}
 
   '@ledgerhq/live-env@2.33.0':
     resolution: {integrity: sha512-kDjMJp7zUTlxO6oNAiGV913jSg45GVPPybxG+RJKPyjdWtdBPD0LKGggx+zMzh8a2JAVAETG0+QLi0ZTYXkDtg==}
@@ -976,8 +989,8 @@ packages:
   '@zondax/ledger-js@1.3.1':
     resolution: {integrity: sha512-sDBwsunK2nSzkqJ5xi6QTiVVpAxSy+X1BVcMfKioBsInjktki2SezT7K8Hw6kSlYd3yfOJlw8cs+hqVtxpAGtg==}
 
-  '@zondax/zemu@0.67.4':
-    resolution: {integrity: sha512-Ibu2OzEetPfrRmH3taqFChW8XwpC09lB+lJi2oL69VM8lqNutbAEPE4lrLjDTMhwAIEnyFZ6f2ny9UrxLtRi+w==}
+  '@zondax/zemu@0.69.0':
+    resolution: {integrity: sha512-bgIMZqlxTaw7E52NrDTV7PHo81jGSys2XOHkhWuosdYsjLWa/LraOUd/fC6UeJyVxtiCANTk0UQj18RwSjaArA==}
     engines: {node: '>=22.0.0'}
 
   acorn-jsx@5.3.2:
@@ -1648,8 +1661,8 @@ packages:
   fs-constants@1.0.0:
     resolution: {integrity: sha512-y6OAwoSIf7FyjMIv94u+b5rdheZEjzR63GTyZJm5qh4Bi+2YgwLCcI/fPFZkL5PSixOt6ZNKm+w+Hfp/Bciwow==}
 
-  fs-extra@11.3.5:
-    resolution: {integrity: sha512-eKpRKAovdpZtR1WopLHxlBWvAgPny3c4gX1G5Jhwmmw4XJj0ifSD5qB5TOo8hmA0wlRKDAOAhEE1yVPgs6Fgcg==}
+  fs-extra@11.4.1:
+    resolution: {integrity: sha512-KYAb4c9BJQI6QqGKthV68OHe0badztdXJWKo0WtBA9IuCFPTKvE5ZdUBglP833aMjhaSPNO4A5j/EkzZtGlKjA==}
     engines: {node: '>=14.14'}
 
   fsevents@2.3.3:
@@ -3366,6 +3379,11 @@ snapshots:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
 
+  '@grpc/grpc-js@1.14.6':
+    dependencies:
+      '@grpc/proto-loader': 0.8.1
+      '@js-sdsl/ordered-map': 4.4.2
+
   '@grpc/proto-loader@0.7.15':
     dependencies:
       lodash.camelcase: 4.3.0
@@ -3640,6 +3658,10 @@ snapshots:
       rxjs: 7.8.2
       semver: 7.7.3
 
+  '@ledgerhq/devices@8.16.0':
+    dependencies:
+      semver: 7.7.3
+
   '@ledgerhq/devices@8.5.0':
     dependencies:
       '@ledgerhq/errors': 6.34.1
@@ -3661,6 +3683,8 @@ snapshots:
       - react-redux
 
   '@ledgerhq/errors@6.34.1': {}
+
+  '@ledgerhq/errors@6.37.0': {}
 
   '@ledgerhq/evm-tools@1.12.4':
     dependencies:
@@ -3692,10 +3716,10 @@ snapshots:
       - react
       - react-redux
 
-  '@ledgerhq/hw-transport-http@6.36.2':
+  '@ledgerhq/hw-transport-http@6.36.5':
     dependencies:
-      '@ledgerhq/errors': 6.34.1
-      '@ledgerhq/hw-transport': 6.35.2
+      '@ledgerhq/errors': 6.37.0
+      '@ledgerhq/hw-transport': 6.35.5
       '@ledgerhq/logs': 6.17.0
       axios: 1.16.0
       ws: 8.18.3
@@ -3754,6 +3778,13 @@ snapshots:
     dependencies:
       '@ledgerhq/devices': 8.14.2
       '@ledgerhq/errors': 6.34.1
+      '@ledgerhq/logs': 6.17.0
+      events: 3.3.0
+
+  '@ledgerhq/hw-transport@6.35.5':
+    dependencies:
+      '@ledgerhq/devices': 8.16.0
+      '@ledgerhq/errors': 6.37.0
       '@ledgerhq/logs': 6.17.0
       events: 3.3.0
 
@@ -4146,17 +4177,16 @@ snapshots:
     dependencies:
       '@ledgerhq/hw-transport': 6.31.9
 
-  '@zondax/zemu@0.67.4':
+  '@zondax/zemu@0.69.0':
     dependencies:
-      '@grpc/grpc-js': 1.14.3
+      '@grpc/grpc-js': 1.14.6
       '@grpc/proto-loader': 0.8.1
-      '@ledgerhq/errors': 6.34.1
-      '@ledgerhq/hw-transport-http': 6.36.2
+      '@ledgerhq/hw-transport-http': 6.36.5
       axios: 1.16.0
       axios-retry: 4.5.0(axios@1.16.0)
       dockerode: 4.0.12
       elfy: 1.0.0
-      fs-extra: 11.3.5
+      fs-extra: 11.4.1
       get-port: 5.1.1
       pngjs: 7.0.0
       randomstring: 1.3.1
@@ -4952,7 +4982,7 @@ snapshots:
 
   fs-constants@1.0.0: {}
 
-  fs-extra@11.3.5:
+  fs-extra@11.4.1:
     dependencies:
       graceful-fs: 4.2.11
       jsonfile: 6.2.1
