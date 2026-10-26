@@ -28,6 +28,7 @@ const INS_GET_ADDR_SECP256K1 = 0x01;
 const INS_SIGN_SECP256K1 = 0x02;
 const INS_SIGN_ETH = 0x04;
 const INS_SIGN_RAW_BYTES = 0x07;
+const INS_SIGN_PERSONAL_MESSAGE = 0x08;
 const INS_BAD = 0x99;
 
 const P1_INIT = 0x00;
@@ -109,6 +110,33 @@ const RAW_BAD_PREFIX = Buffer.concat([
 ]);
 
 const hex = (v: number) => `0x${v.toString(16)}`;
+
+// m/44'/60'/0'/0/0 as hw-app-eth sends it: a length byte, then big-endian words.
+const ETH_PATH = Buffer.from(
+  "058000002c8000003c800000000000000000000000",
+  "hex",
+);
+
+// The start of an ETH transaction: an RLP list header announcing far more bytes
+// than follow, then printable text. Read as a personal message, the header is a
+// declared length of 4190000000.
+const ETH_TX_START = Buffer.concat([
+  Buffer.from("f9be5380", "hex"),
+  Buffer.from(" FIL spend cap for f410fbeefcafe0", "ascii"),
+]);
+
+// A legacy ETH transfer with no EIP-155 chain ID: valid on every EVM chain.
+const ETH_TX_NO_CHAIN_ID = Buffer.from(
+  "e9078504a817c800825208944e83362442b8d1bec281594cea3050c8eb01311c880de0b6b3a764000080",
+  "hex",
+);
+
+// A personal-message first chunk: path, declared length, then the body.
+const personalMessage = (declared: number, body: string) => {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(declared);
+  return Buffer.concat([ETH_PATH, length, Buffer.from(body, "ascii")]);
+};
 
 describe("APDU state machine", function () {
   // One container per device: every assertion below is a pure APDU exchange, and
@@ -280,6 +308,105 @@ describe("APDU state machine", function () {
           await sw(t, CLA, INS_SIGN_RAW_BYTES, P1_LAST, P2_NONE, CHUNK),
           SW_TX_NOT_INITIALIZED,
           "raw-bytes last chunk after a refused prefix",
+        );
+      } finally {
+        await sim.close();
+      }
+    },
+  );
+
+  // The signed preimage of a personal message carries its declared length, so a
+  // body of any other length signs a different message: the digits of the
+  // declared length join the front of the body the screen showed. Streams that
+  // skip the personal-message first chunk used to reach exactly that.
+  test.concurrent.each(models)(
+    "personal messages and eth transactions sign only what they show for $name",
+    async function (m) {
+      const sim = new Zemu(m.path);
+      try {
+        await sim.start({ ...defaultOptions, model: m.name });
+        const t = sim.getTransport();
+        const check = (actual: number, expected: number, what: string) =>
+          expect(`${what} -> ${hex(actual)}`).toEqual(
+            `${what} -> ${hex(expected)}`,
+          );
+
+        // --- an ETH transaction stream finished as a personal message ---
+        check(
+          await sw(
+            t,
+            CLA_ETH,
+            INS_SIGN_ETH,
+            P1_ETH_FIRST,
+            P2_NONE,
+            Buffer.concat([ETH_PATH, ETH_TX_START]),
+          ),
+          SW_OK,
+          "eth tx first chunk",
+        );
+        check(
+          await sw(
+            t,
+            CLA_ETH,
+            INS_SIGN_PERSONAL_MESSAGE,
+            P1_ETH_MORE,
+            P2_NONE,
+            Buffer.alloc(0),
+          ),
+          SW_DATA_INVALID,
+          "personal message whose length comes from an eth tx header",
+        );
+
+        // --- a personal message grown through a Filecoin chunk ---
+        check(
+          await sw(
+            t,
+            CLA_ETH,
+            INS_SIGN_PERSONAL_MESSAGE,
+            P1_ETH_FIRST,
+            P2_NONE,
+            personalMessage(13, "Hello"),
+          ),
+          SW_OK,
+          "personal-message first chunk",
+        );
+        check(
+          await sw(
+            t,
+            CLA,
+            INS_SIGN_SECP256K1,
+            P1_ADD,
+            P2_NONE,
+            Buffer.from(", world!", "ascii"),
+          ),
+          SW_OK,
+          "filecoin add on a personal-message stream",
+        );
+        check(
+          await sw(
+            t,
+            CLA_ETH,
+            INS_SIGN_PERSONAL_MESSAGE,
+            P1_ETH_MORE,
+            P2_NONE,
+            Buffer.from(", world!", "ascii"),
+          ),
+          SW_DATA_INVALID,
+          "personal message longer than declared",
+        );
+
+        // --- an ETH transaction must name a supported network ---
+        check(
+          await sw(
+            t,
+            CLA_ETH,
+            INS_SIGN_ETH,
+            P1_ETH_FIRST,
+            P2_NONE,
+            Buffer.concat([ETH_PATH, ETH_TX_NO_CHAIN_ID]),
+          ),
+          SW_DATA_INVALID,
+          "legacy eth tx without a chain id",
         );
       } finally {
         await sim.close();
