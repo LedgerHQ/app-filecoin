@@ -221,6 +221,30 @@ parser_error_t printValue(const struct CborValue *value, char *outVal, uint16_t 
     return parser_ok;
 }
 
+// Step the iterator forward by one logical params element.
+//
+// A CID is encoded as tag 42 wrapping a byte string. tinycbor does not count a
+// tag as an element (preparse_next_value: itemCounts = type != CborTagType), so
+// a plain cbor_value_advance over a tagged element lands on the tag's content
+// instead of the next element. Walking params with single advances then shows
+// the tagged element again in place of the one that follows and never reaches
+// the final element, which is still signed (FIL-033). Step over the tag and
+// then over the item it wraps, and reject anything that would shift the walk
+// further: a tag other than 42, or a tag nested inside another tag.
+static parser_error_t advanceParamElement(CborValue *it) {
+    if (cbor_value_get_type(it) == CborTagType) {
+        CborTag tag = 0;
+        CHECK_CBOR_MAP_ERR(cbor_value_get_tag(it, &tag))
+        PARSER_ASSERT_OR_ERROR(tag == TAG_CID, parser_unexpected_type)
+        CHECK_CBOR_MAP_ERR(cbor_value_advance(it))
+        CHECK_APP_CANARY()
+        PARSER_ASSERT_OR_ERROR(cbor_value_get_type(it) != CborTagType, parser_unexpected_type)
+    }
+    CHECK_CBOR_MAP_ERR(cbor_value_advance(it))
+    CHECK_APP_CANARY()
+    return parser_ok;
+}
+
 parser_error_t _printParam(const fil_base_tx_t *tx, uint8_t paramIdx, char *outVal, uint16_t outValLen, uint8_t pageIdx,
                            uint8_t *pageCount) {
     CHECK_APP_CANARY()
@@ -259,15 +283,14 @@ parser_error_t _printParam(const fil_base_tx_t *tx, uint8_t paramIdx, char *outV
             CHECK_CBOR_MAP_ERR(cbor_value_enter_container(&itContainer, &itParams))
             CHECK_APP_CANARY()
             for (uint8_t i = 0; i < paramIdx; ++i) {
-                CHECK_CBOR_MAP_ERR(cbor_value_advance(&itParams))
-                CHECK_APP_CANARY()
+                CHECK_ERROR(advanceParamElement(&itParams))
             }
 
             CHECK_ERROR(printValue(&itParams, outVal, outValLen, pageIdx, pageCount))
 
             /// Leave container
             while (!cbor_value_at_end(&itParams)) {
-                CHECK_CBOR_MAP_ERR(cbor_value_advance(&itParams))
+                CHECK_ERROR(advanceParamElement(&itParams))
             }
             CHECK_CBOR_MAP_ERR(cbor_value_leave_container(&itContainer, &itParams))
             CHECK_APP_CANARY()
