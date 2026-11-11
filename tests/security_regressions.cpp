@@ -163,7 +163,7 @@ TEST(SecurityRegression, HandlesEip1559FeesWithoutGasPrice) {
 
     uint8_t itemCount = 0;
     ASSERT_EQ(parser_getNumItemsEth(&context, &itemCount), parser_ok);
-    EXPECT_EQ(itemCount, 6);
+    EXPECT_EQ(itemCount, 7);
 
     char key[40] = {};
     char value[40] = {};
@@ -172,6 +172,10 @@ TEST(SecurityRegression, HandlesEip1559FeesWithoutGasPrice) {
     EXPECT_STREQ(key, "Max fee per gas");
     ASSERT_EQ(parser_getItemEth(&context, 4, key, sizeof(key), value, sizeof(value), 0, &pageCount), parser_ok);
     EXPECT_STREQ(key, "Max priority fee");
+    // The 1559 Max Fees total uses the max fee per gas, not a gas price (FIL-035).
+    ASSERT_EQ(parser_getItemEth(&context, 6, key, sizeof(key), value, sizeof(value), 0, &pageCount), parser_ok);
+    EXPECT_STREQ(key, "Max Fees");
+    EXPECT_EQ(std::string(value).rfind("FIL ", 0), 0u);
 }
 
 TEST(SecurityRegression, RequiresBlindSigningForERC20WithNativeValue) {

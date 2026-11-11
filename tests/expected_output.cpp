@@ -282,6 +282,9 @@ std::vector<std::string> EVMGenerateExpectedUIOutput(const nlohmann::json &json,
     idx++;
     addTo(answer, "{} | Gas limit: {}", idx, gasLimit);
 
+    idx++;
+    addTo(answer, "{} | Max Fees: {}", idx, FormatAmount(MultiplyDecimal(gasPrice, gasLimit)));
+
     return answer;
 }
 
