@@ -30,6 +30,10 @@
 extern const uint8_t ERC20_TRANSFER_PREFIX[4];
 parser_tx_t parser_tx_obj;
 
+// Highest number of review items the Nano can show. The review item index is a
+// signed 8-bit value, so item 128 onward cannot be fetched (FIL-034).
+#define MAX_REVIEW_ITEMS 127
+
 const char *parser_getErrorDescription(parser_error_t err) {
     switch (err) {
         // General errors
@@ -523,7 +527,13 @@ uint8_t _getNumItems(__Z_UNUSED const parser_context_t *c, const fil_base_tx_t *
     }
 
     uint32_t total;
-    if (__builtin_add_overflow(itemCount, v->numparams, &total) || total > UINT8_MAX) {
+    // The Nano review fetches each item through a signed 8-bit index, so item
+    // 128 onward arrives negative and is read as the end of the list: the
+    // review jumps to Approve and those items are signed without being shown
+    // (FIL-034). Refuse a message that would need more than 127 items rather
+    // than show a truncated review. No built-in actor method reachable from a
+    // user account produces that many items.
+    if (__builtin_add_overflow(itemCount, v->numparams, &total) || total > MAX_REVIEW_ITEMS) {
         return 0;
     }
 
