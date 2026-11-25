@@ -19,8 +19,12 @@
 #include <stdint.h>
 
 #include "app_mode.h"
+#include "coin.h"
 #include "evm_erc20.h"
 #include "evm_utils.h"
+#include "rlp.h"
+#include "uint256.h"
+#include "zxformat.h"
 
 #define SUPPORTED_NETWORKS_EVM_LEN 2
 #define FILECOIN_MAINNET_CHAINID 314
@@ -117,6 +121,41 @@ static bool nativeValueIsZero(const eth_tx_t *ethTxObj) {
 // transaction falls back to the blind-sign hash instead.
 static bool isClearSignableERC20(eth_tx_t *ethTxObj) { return validateERC20(ethTxObj) && nativeValueIsZero(ethTxObj); }
 
+// The per-gas prices are shown as bare integers with no total, so the user
+// cannot see what the transaction may cost (FIL-035). Show the maximum fee,
+// fee cap x gas limit, in FIL. The product is computed in 256 bits and the
+// transaction is refused rather than shown if it would overflow.
+static parser_error_t printEthMaxFee(const rlp_t *feeCap, const rlp_t *gasLimit, char *outVal, uint16_t outValLen,
+                                     uint8_t pageIdx, uint8_t *pageCount) {
+    uint256_t cap = {0};
+    uint256_t limit = {0};
+    CHECK_ERROR(rlp_readUInt256(feeCap, &cap));
+    CHECK_ERROR(rlp_readUInt256(gasLimit, &limit));
+
+    // mul256 wraps modulo 2^256; the product of an a-bit and a b-bit value has
+    // at most a + b bits, so refuse when that cannot fit rather than show a
+    // wrapped total.
+    if (bits256(&cap) + bits256(&limit) > 256) {
+        return parser_value_out_of_range;
+    }
+
+    uint256_t fee = {0};
+    mul256(&cap, &limit, &fee);
+
+    char digits[100] = {0};
+    if (!tostring256(&fee, 10, digits, sizeof(digits))) {
+        return parser_unexpected_error;
+    }
+
+    char out[120] = {0};
+    fpstr_to_str(out, sizeof(out), digits, COIN_AMOUNT_DECIMAL_PLACES);
+    if (z_str3join(out, sizeof(out), "FIL ", NULL) != zxerr_ok) {
+        return parser_unexpected_error;
+    }
+    pageString(outVal, outValLen, out, pageIdx, pageCount);
+    return parser_ok;
+}
+
 parser_error_t printERC20TransferAppSpecific(const parser_context_t *ctx, eth_tx_t *ethTxObj, uint8_t displayIdx,
                                              char *outKey, uint16_t outKeyLen, char *outVal, uint16_t outValLen,
                                              uint8_t pageIdx, uint8_t *pageCount) {
@@ -186,6 +225,12 @@ parser_error_t printERC20TransferAppSpecific(const parser_context_t *ctx, eth_tx
             CHECK_ERROR(printRLPNumber(&tx->gasLimit, outVal, outValLen, pageIdx, pageCount));
             break;
 
+        case 7:
+            snprintf(outKey, outKeyLen, "Max Fees");
+            CHECK_ERROR(printEthMaxFee(is1559 ? &tx->max_fee_per_gas : &tx->gasPrice, &tx->gasLimit, outVal, outValLen,
+                                       pageIdx, pageCount));
+            break;
+
         default:
             return parser_display_page_out_of_range;
     }
@@ -203,8 +248,9 @@ parser_error_t getNumItemsEthAppSpecific(eth_tx_t *ethTxObj, uint8_t *numItems) 
         char tokenSymbol[10] = {0};
         uint8_t decimals = 0;
         CHECK_ERROR(getERC20Token(ethTxObj, tokenSymbol, &decimals));
-        // If token is not recognized, print value address
-        *numItems = (MEMCMP(tokenSymbol, "?? ", 3) != 0) ? 5 : 6;
+        // If token is not recognized, print value address. The last item is the
+        // Max Fees total added for FIL-035.
+        *numItems = (MEMCMP(tokenSymbol, "?? ", 3) != 0) ? 6 : 7;
         // 1559 replaces the single gas price screen with max fee + priority fee.
         if (ethTxObj->tx_type == eip1559) {
             (*numItems)++;
