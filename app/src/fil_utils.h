@@ -69,6 +69,8 @@ parser_error_t parser_mapCborError(CborError err);
 
 parser_error_t readAddress(address_t *address, CborValue *value);
 
+bool isCanonicalAddress(const address_t *a);
+
 parser_error_t printAddress(const address_t *a, char *outVal, uint16_t outValLen, uint8_t pageIdx, uint8_t *pageCount);
 
 parser_error_t printEthAddress(const address_t *a, char *outVal, uint16_t outValLen, uint8_t pageIdx,
@@ -85,6 +87,13 @@ parser_error_t parser_printBigIntFixedPoint(const bigint_t *b, char *outVal, uin
                                             uint8_t *pageCount, uint16_t decimal_place);
 
 bool format_quantity(const bigint_t *b, uint8_t *bcd, uint16_t bcdSize, char *bignum, uint16_t bignumSize);
+
+parser_error_t printGasLimit(int64_t gasLimit, char *outVal, uint16_t outValLen, uint8_t pageIdx, uint8_t *pageCount);
+
+parser_error_t maxFee(const bigint_t *gasFeeCap, int64_t gasLimit, bigint_t *out);
+
+parser_error_t printMaxFee(const bigint_t *gasFeeCap, int64_t gasLimit, char *outVal, uint16_t outValLen,
+                           uint8_t pageIdx, uint8_t *pageCount);
 
 parser_error_t renderByteString(uint8_t *in, uint16_t inLen, char *outVal, uint16_t outValLen, uint8_t pageIdx,
                                 uint8_t *pageCount);

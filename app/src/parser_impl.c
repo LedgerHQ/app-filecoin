@@ -30,6 +30,10 @@
 extern const uint8_t ERC20_TRANSFER_PREFIX[4];
 parser_tx_t parser_tx_obj;
 
+// Highest number of review items the Nano can show. The review item index is a
+// signed 8-bit value, so item 128 onward cannot be fetched (FIL-034).
+#define MAX_REVIEW_ITEMS 127
+
 const char *parser_getErrorDescription(parser_error_t err) {
     switch (err) {
         // General errors
@@ -129,9 +133,24 @@ parser_error_t printValue(const struct CborValue *value, char *outVal, uint16_t 
             CHECK_CBOR_MAP_ERR(cbor_value_copy_text_string(value, (char *)buff, &buffLen, NULL /* next */))
             CHECK_APP_CANARY()
 
-            if (buffLen > 0) {
-                pageString(outVal, outValLen, (char *)buff, pageIdx, pageCount);
+            if (buffLen == 0) {
+                break;
             }
+            // A NUL ends the string early on screen and control bytes reach the
+            // display raw, so any byte outside printable ASCII shows the text as
+            // hex instead.
+            bool printable = true;
+            for (size_t i = 0; i < buffLen; i++) {
+                if (!IS_PRINTABLE(buff[i])) {
+                    printable = false;
+                    break;
+                }
+            }
+            if (!printable) {
+                CHECK_ERROR(renderByteString(buff, buffLen, outVal, outValLen, pageIdx, pageCount))
+                break;
+            }
+            pageStringExt(outVal, outValLen, (const char *)buff, (uint16_t)buffLen, pageIdx, pageCount);
             break;
         }
         case CborIntegerType: {
@@ -206,6 +225,30 @@ parser_error_t printValue(const struct CborValue *value, char *outVal, uint16_t 
     return parser_ok;
 }
 
+// Step the iterator forward by one logical params element.
+//
+// A CID is encoded as tag 42 wrapping a byte string. tinycbor does not count a
+// tag as an element (preparse_next_value: itemCounts = type != CborTagType), so
+// a plain cbor_value_advance over a tagged element lands on the tag's content
+// instead of the next element. Walking params with single advances then shows
+// the tagged element again in place of the one that follows and never reaches
+// the final element, which is still signed (FIL-033). Step over the tag and
+// then over the item it wraps, and reject anything that would shift the walk
+// further: a tag other than 42, or a tag nested inside another tag.
+static parser_error_t advanceParamElement(CborValue *it) {
+    if (cbor_value_get_type(it) == CborTagType) {
+        CborTag tag = 0;
+        CHECK_CBOR_MAP_ERR(cbor_value_get_tag(it, &tag))
+        PARSER_ASSERT_OR_ERROR(tag == TAG_CID, parser_unexpected_type)
+        CHECK_CBOR_MAP_ERR(cbor_value_advance(it))
+        CHECK_APP_CANARY()
+        PARSER_ASSERT_OR_ERROR(cbor_value_get_type(it) != CborTagType, parser_unexpected_type)
+    }
+    CHECK_CBOR_MAP_ERR(cbor_value_advance(it))
+    CHECK_APP_CANARY()
+    return parser_ok;
+}
+
 parser_error_t _printParam(const fil_base_tx_t *tx, uint8_t paramIdx, char *outVal, uint16_t outValLen, uint8_t pageIdx,
                            uint8_t *pageCount) {
     CHECK_APP_CANARY()
@@ -227,13 +270,14 @@ parser_error_t _printParam(const fil_base_tx_t *tx, uint8_t paramIdx, char *outV
         case CborByteStringType: {
             address_t tmpAddr;
             MEMZERO(&tmpAddr, sizeof(address_t));
-            if (readAddress(&tmpAddr, &itContainer) != parser_ok) {
-                // Non addresses string will be printed as hexstring
+            // Not every ByteStringType must be interpreted as address. Depends on
+            // method number and actor. Only an address printAddress shows in full
+            // is printed as one; anything else, InvokeEVM calldata included, is
+            // printed as hex.
+            if (readAddress(&tmpAddr, &itContainer) != parser_ok || !isCanonicalAddress(&tmpAddr)) {
                 return printValue(&itParams, outVal, outValLen, pageIdx, pageCount);
             }
             PARSER_ASSERT_OR_ERROR(itContainer.type != CborInvalidType, parser_unexpected_type)
-            // Not every ByteStringType must be interpreted as address. Depends on
-            // method number and actor.
             CHECK_ERROR(printAddress(&tmpAddr, outVal, outValLen, pageIdx, pageCount));
             break;
         }
@@ -243,15 +287,14 @@ parser_error_t _printParam(const fil_base_tx_t *tx, uint8_t paramIdx, char *outV
             CHECK_CBOR_MAP_ERR(cbor_value_enter_container(&itContainer, &itParams))
             CHECK_APP_CANARY()
             for (uint8_t i = 0; i < paramIdx; ++i) {
-                CHECK_CBOR_MAP_ERR(cbor_value_advance(&itParams))
-                CHECK_APP_CANARY()
+                CHECK_ERROR(advanceParamElement(&itParams))
             }
 
             CHECK_ERROR(printValue(&itParams, outVal, outValLen, pageIdx, pageCount))
 
             /// Leave container
             while (!cbor_value_at_end(&itParams)) {
-                CHECK_CBOR_MAP_ERR(cbor_value_advance(&itParams))
+                CHECK_ERROR(advanceParamElement(&itParams))
             }
             CHECK_CBOR_MAP_ERR(cbor_value_leave_container(&itContainer, &itParams))
             CHECK_APP_CANARY()
@@ -460,7 +503,7 @@ parser_error_t _validateTx(__Z_UNUSED const parser_context_t *c, __Z_UNUSED cons
 }
 
 uint8_t _getNumItems(__Z_UNUSED const parser_context_t *c, const fil_base_tx_t *v) {
-    uint32_t itemCount = 6;
+    uint32_t itemCount = 7;
 
     // Items for InvokeEVM + ERC20 transfer
     if (isInvokeEVM_ERC20Transfer(v)) {
@@ -472,7 +515,7 @@ uint8_t _getNumItems(__Z_UNUSED const parser_context_t *c, const fil_base_tx_t *
     }
 
     if (app_mode_expert()) {
-        itemCount = 8;
+        itemCount = 9;
     }
 
     // For f4 addresses display f4 and 0x addresses
@@ -484,7 +527,13 @@ uint8_t _getNumItems(__Z_UNUSED const parser_context_t *c, const fil_base_tx_t *
     }
 
     uint32_t total;
-    if (__builtin_add_overflow(itemCount, v->numparams, &total) || total > UINT8_MAX) {
+    // The Nano review fetches each item through a signed 8-bit index, so item
+    // 128 onward arrives negative and is read as the end of the list: the
+    // review jumps to Approve and those items are signed without being shown
+    // (FIL-034). Refuse a message that would need more than 127 items rather
+    // than show a truncated review. No built-in actor method reachable from a
+    // user account produces that many items.
+    if (__builtin_add_overflow(itemCount, v->numparams, &total) || total > MAX_REVIEW_ITEMS) {
         return 0;
     }
 
