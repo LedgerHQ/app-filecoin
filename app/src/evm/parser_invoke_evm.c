@@ -45,9 +45,10 @@ parser_error_t getNumItemsInvokeEVM(uint8_t *numItems, const fil_base_tx_t *txOb
     CHECK_ERROR(getERC20Token(&tmpEthObj, tokenSymbol, &decimals));
     const bool unknownToken = (MEMCMP(tokenSymbol, "?? ", 3) == 0);
 
-    // Method, From, To, Value, Gas Limit and Gas Fee Cap are always shown: the
-    // fee cap bounds what the user pays, so it is not an expert-only detail.
-    *numItems = 6;
+    // Method, From, To, Value, Gas Limit, Gas Fee Cap and Max Fees are always
+    // shown: the fee cap bounds what the user pays, so it is not an expert-only
+    // detail.
+    *numItems = 7;
 
     const uint16_t fromIdentifier = txObj->from.buffer[0] << 8 | txObj->from.buffer[1];
     if (fromIdentifier == F4_ETH_ADDRESS_IDENTIFIER) {
@@ -190,21 +191,10 @@ parser_error_t printInvokeEVM(const fil_base_tx_t *txObj, uint8_t displayIdx, ch
             CHECK_ERROR(printERC20Value(&tmpEthObj, outVal, outValLen, pageIdx, pageCount));
             break;
 
-        case 8: {
-            char tmpBuffer[80] = {0};
+        case 8:
             snprintf(outKey, outKeyLen, "Gas Limit");
-            if (int64_to_str(tmpBuffer, sizeof(tmpBuffer), txObj->gaslimit) != NULL) {
-                return parser_unexpected_error;
-            }
-            if (insertDecimalPoint(tmpBuffer, sizeof(tmpBuffer), COIN_AMOUNT_DECIMAL_PLACES) != zxerr_ok) {
-                return parser_unexpected_error;
-            }
-            if (z_str3join(tmpBuffer, sizeof(tmpBuffer), "FIL ", NULL) != zxerr_ok) {
-                return parser_unexpected_error;
-            }
-            pageString(outVal, outValLen, tmpBuffer, pageIdx, pageCount);
+            CHECK_ERROR(printGasLimit(txObj->gaslimit, outVal, outValLen, pageIdx, pageCount));
             break;
-        }
 
         case 9:
             snprintf(outKey, outKeyLen, "Gas Fee Cap");
@@ -213,12 +203,17 @@ parser_error_t printInvokeEVM(const fil_base_tx_t *txObj, uint8_t displayIdx, ch
             break;
 
         case 10:
+            snprintf(outKey, outKeyLen, "Max Fees");
+            CHECK_ERROR(printMaxFee(&txObj->gasfeecap, txObj->gaslimit, outVal, outValLen, pageIdx, pageCount));
+            break;
+
+        case 11:
             snprintf(outKey, outKeyLen, "Gas Premium");
             CHECK_ERROR(parser_printBigIntFixedPoint(&txObj->gaspremium, outVal, outValLen, pageIdx, pageCount,
                                                      COIN_AMOUNT_DECIMAL_PLACES));
             break;
 
-        case 11:
+        case 12:
             *pageCount = 1;
             snprintf(outKey, outKeyLen, "Nonce");
             if (uint64_to_str(outVal, outValLen, txObj->nonce) != NULL) {

@@ -119,6 +119,27 @@ std::string FormatAmount(const std::string &amount) {
     return std::string(buffer);
 }
 
+// Product of two non-negative decimal strings, for the Max Fees screen
+// (GasFeeCap x GasLimit).
+std::string MultiplyDecimal(const std::string &a, const std::string &b) {
+    std::vector<uint32_t> digits(a.size() + b.size(), 0);
+    for (size_t i = 0; i < a.size(); i++) {
+        for (size_t j = 0; j < b.size(); j++) {
+            digits[i + j + 1] += (a[i] - '0') * (b[j] - '0');
+        }
+    }
+    for (size_t k = digits.size() - 1; k > 0; k--) {
+        digits[k - 1] += digits[k] / 10;
+        digits[k] %= 10;
+    }
+    std::string out;
+    for (auto d : digits) {
+        if (out.empty() && d == 0) continue;
+        out.push_back(static_cast<char>('0' + d));
+    }
+    return out.empty() ? "0" : out;
+}
+
 std::vector<std::string> GenerateExpectedUIOutput(const nlohmann::json &json, bool) {
     auto answer = std::vector<std::string>();
 
@@ -174,10 +195,13 @@ std::vector<std::string> GenerateExpectedUIOutput(const nlohmann::json &json, bo
     addTo(answer, "{} | Value : {}", idx, FormatAmount(value));
     idx++;
 
-    addTo(answer, "{} | Gas Limit : {}", idx, FormatAmount(gaslimit));
+    addTo(answer, "{} | Gas Limit : {}", idx, gaslimit);
     idx++;
 
     addTo(answer, "{} | Gas Fee Cap : {}", idx, FormatAmount(gasfeecap));
+    idx++;
+
+    addTo(answer, "{} | Max Fees : {}", idx, FormatAmount(MultiplyDecimal(gasfeecap, gaslimit)));
     idx++;
 
     addTo(answer, "{} | Gas Premium : {}", idx, FormatAmount(gaspremium));
@@ -258,6 +282,9 @@ std::vector<std::string> EVMGenerateExpectedUIOutput(const nlohmann::json &json,
     idx++;
     addTo(answer, "{} | Gas limit: {}", idx, gasLimit);
 
+    idx++;
+    addTo(answer, "{} | Max Fees: {}", idx, FormatAmount(MultiplyDecimal(gasPrice, gasLimit)));
+
     return answer;
 }
 
@@ -329,10 +356,13 @@ std::vector<std::string> InvokeContractGenerateExpectedUIOutput(const nlohmann::
     addTo(answer, "{} | Value: {}", idx, value);
     idx++;
 
-    addTo(answer, "{} | Gas Limit: {}", idx, FormatAmount(gaslimit));
+    addTo(answer, "{} | Gas Limit: {}", idx, gaslimit);
     idx++;
 
     addTo(answer, "{} | Gas Fee Cap: {}", idx, FormatAmount(gasfeecap));
+    idx++;
+
+    addTo(answer, "{} | Max Fees: {}", idx, FormatAmount(MultiplyDecimal(gasfeecap, gaslimit)));
     idx++;
 
     if (expertMode) {
